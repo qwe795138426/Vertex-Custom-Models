@@ -77,6 +77,36 @@ test('editor keeps state on rejection and skips storage writes for unchanged inp
     assert.deepEqual(settings.customModels.provider.openai, ['a', 'b']);
 });
 
+test('an older editor cannot undo a later confirmed model list', async () => {
+    const settings = { customModels: { provider: { vertexai: ['base'] } } };
+    let click, saves = 0;
+    const select = Object.assign(new EventTarget(), {
+        value: 'base', children: [], parentElement: { querySelector: () => ({ append() {} }) },
+        insertBefore(group) { this.group = group; },
+    });
+    Object.defineProperty(select, 'options', { get: () => select.group.children });
+    const document = {
+        querySelector: id => id === '#model_vertexai_select' ? select : null,
+        createElement: () => ({ children: [], classList: { add() {} },
+            append(child) { this.children.push(child); }, set innerHTML(_) { this.children = []; },
+            addEventListener(_, fn) { click = fn; },
+        }),
+    };
+    const answers = [];
+    run(document, settings, () => saves++, dom => {
+        dom.children.at(-1).value = answers.length ? 'base\nnew' : 'base\nold';
+        return new Promise(resolve => answers.push(resolve));
+    });
+    const first = click(), next = click();
+    answers[1](1);
+    await next;
+    answers[0](1);
+    await first;
+    assert.deepEqual(settings.customModels.provider.vertexai, ['base', 'new']);
+    assert.deepEqual(select.options.map(option => option.value), ['base', 'new']);
+    assert.equal(saves, 1);
+});
+
 test('unchanged save avoids rebuilding the option list', async () => {
     const names = Array.from({ length: 500 }, (_, i) => `model-${i}`);
     const settings = { customModels: { provider: { openai: [...names] }, openai_model: names[0] } };

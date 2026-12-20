@@ -52,7 +52,9 @@ for (const provider of providers) {
         btn.classList.add('menu_button');
         btn.classList.add('fa-solid', 'fa-fw', 'fa-pen-to-square');
         btn.title = 'Edit custom models';
+        let editorRevision = 0;
         btn.addEventListener('click', async () => {
+            const revision = ++editorRevision;
             let inp;
             const dom = document.createElement('div'); {
                 const header = document.createElement('h3'); {
@@ -78,7 +80,7 @@ for (const provider of providers) {
                 console.error('[CustomModels] Model editor failed:', error);
                 return;
             }
-            if (result == popupResult.AFFIRMATIVE) {
+            if (revision === editorRevision && result == popupResult.AFFIRMATIVE) {
                 const previous = sel.value;
                 const nextModels = normalizeModels(inp.value);
                 const unchanged = nextModels.length === models.length
