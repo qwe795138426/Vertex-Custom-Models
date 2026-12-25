@@ -92,10 +92,13 @@ for (const provider of providers) {
                 extension_settings.customModels = settings;
                 saveSettingsDebounced();
                 populateOptGroup();
-                if (Array.from(sel.options).some(option => option.value === previous)) {
-                    sel.value = previous;
-                } else {
-                    sel.selectedIndex = sel.options.length ? 0 : -1;
+                const options = Array.from(sel.options);
+                // The host can disable a whole model group for the active authentication mode.
+                const selectable = option => !option.disabled && !option.parentElement?.disabled
+                    && !option.hidden && !option.parentElement?.hidden;
+                const previousIndex = options.findIndex(option => option.value === previous && selectable(option));
+                sel.selectedIndex = previousIndex >= 0 ? previousIndex : options.findIndex(selectable);
+                if (sel.value !== previous) {
                     sel.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             }

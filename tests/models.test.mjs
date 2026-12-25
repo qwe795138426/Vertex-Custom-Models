@@ -10,12 +10,13 @@ const run = new Function('document', 'extension_settings', 'saveSettingsDebounce
 test('legacy settings, event propagation and editing the active model', async () => {
     const settings = { customModels: { provider: { openai: [' a ', '', null, 'a', 'b'], google: 42 } } };
     let click, changes = 0;
+    const stockOptions = [];
     const select = Object.assign(new EventTarget(), {
         value: 'a', children: [], parentElement: { querySelector: () => ({ append() {} }) },
         insertBefore(group) { this.group = group; },
     });
     Object.defineProperties(select, {
-        options: { get: () => select.group.children },
+        options: { get: () => [...select.group.children, ...stockOptions] },
         selectedIndex: { set: i => { select.value = select.options[i]?.value ?? ''; } },
     });
     const document = {
@@ -37,6 +38,18 @@ test('legacy settings, event propagation and editing the active model', async ()
     assert.equal(changes, 2);
     assert.equal(settings.customModels.openai_model, 'c');
     assert.deepEqual(settings.customModels.provider.google, []);
+
+    // In Vertex Express mode the first built-in group is disabled by the host.
+    stockOptions.push(
+        { value: 'full-only', parentElement: { disabled: true } },
+        { value: 'unavailable', disabled: true },
+        { value: 'available' },
+    );
+    input = '';
+    await click();
+    assert.equal(select.value, 'available');
+    assert.equal(settings.customModels.openai_model, 'available');
+    assert.equal(changes, 3);
 });
 
 test('editor keeps state on rejection and skips storage writes for unchanged input', async () => {
